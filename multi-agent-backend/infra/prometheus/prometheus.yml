@@ -1,0 +1,45 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "maara-api-gateway"
+    static_configs:
+      - targets: ["api-gateway:8080"]
+    metrics_path: /metrics
+
+  - job_name: "maara-orchestrator"
+    static_configs:
+      - targets: ["orchestrator:8081"]
+
+  - job_name: "maara-workflow-engine"
+    static_configs:
+      - targets: ["workflow-engine:8082"]
+
+  - job_name: "maara-memory-engine"
+    static_configs:
+      - targets: ["memory-engine:8083"]
+
+  - job_name: "maara-rag-engine"
+    static_configs:
+      - targets: ["rag-engine:8084"]
+
+  - job_name: "maara-vector-engine"
+    static_configs:
+      - targets: ["vector-engine:8085"]
+
+  - job_name: "maara-realtime-engine"
+    static_configs:
+      - targets: ["realtime-engine:8086"]
+
+  - job_name: "maara-tool-executor"
+    static_configs:
+      - targets: ["tool-executor:8087"]
+
+  - job_name: "maara-auth-service"
+    static_configs:
+      - targets: ["auth-service:8088"]
+
+  - job_name: "maara-observability"
+    static_configs:
+      - targets: ["observability:8089"]

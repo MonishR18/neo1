@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Environment & secrets
+.env
+.env.local
+*.pem
+
+# Build & data
+dist/
+.data/
+data/uploads/
+data/faiss_indices/
+*.index
+*_meta.json
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Redundant clone (use Neo root as repo)
+neo1/
+
+# Nested git (removed — monorepo at root)
+# agent-nexus-orbit/.git handled separately

@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: maara
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orchestrator
+  template:
+    metadata:
+      labels:
+        app: orchestrator
+    spec:
+      containers:
+        - name: orchestrator
+          image: maara/orchestrator:latest
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - secretRef:
+                name: maara-secrets
+            - configMapRef:
+                name: maara-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator
+  namespace: maara
+spec:
+  selector:
+    app: orchestrator
+  ports:
+    - port: 8081
+      targetPort: 8081

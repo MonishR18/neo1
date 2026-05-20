@@ -1,0 +1,176 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: maara
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  nats:
+    image: nats:2.10-alpine
+    command: ["-js", "-m", "8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.api_gateway.main:app --host 0.0.0.0 --port 8080
+    ports:
+      - "8090:8080"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.orchestrator.main:app --host 0.0.0.0 --port 8081
+    ports:
+      - "8081:8081"
+    env_file: .env
+    depends_on: [postgres, redis, nats]
+
+  workflow-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.workflow_engine.main:app --host 0.0.0.0 --port 8082
+    ports:
+      - "8082:8082"
+    env_file: .env
+    depends_on: [postgres]
+
+  memory-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.memory_engine.main:app --host 0.0.0.0 --port 8083
+    ports:
+      - "8083:8083"
+    env_file: .env
+    depends_on: [postgres, redis]
+
+  rag-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.rag_engine.main:app --host 0.0.0.0 --port 8084
+    ports:
+      - "8084:8084"
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+
+  vector-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.vector_engine.main:app --host 0.0.0.0 --port 8085
+    ports:
+      - "8085:8085"
+    volumes:
+      - ./data:/app/data
+
+  realtime-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.realtime_engine.main:app --host 0.0.0.0 --port 8086
+    ports:
+      - "8086:8086"
+    env_file: .env
+    depends_on: [redis]
+
+  tool-executor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.tool_executor.main:app --host 0.0.0.0 --port 8087
+    ports:
+      - "8087:8087"
+    env_file: .env
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.auth_service.main:app --host 0.0.0.0 --port 8088
+    ports:
+      - "8088:8088"
+    env_file: .env
+    depends_on: [postgres]
+
+  observability:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn services.observability.main:app --host 0.0.0.0 --port 8089
+    ports:
+      - "8089:8089"
+    env_file: .env
+    depends_on: [postgres]
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A shared.celery_app worker --loglevel=info -Q default,workflow,agents,rag
+    env_file: .env
+    depends_on: [redis, postgres, nats]
+
+  prometheus:
+    image: prom/prometheus:v2.54.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.111.0
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./infra/otel/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    ports:
+      - "4317:4317"
+
+volumes:
+  pgdata:
